@@ -123,7 +123,23 @@ services:
       SIM_PACE: ${SIM_PACE}
     restart: "no"
 
+  decision_service:
+    build:
+      context: .
+      dockerfile: services/decision/Dockerfile
+    container_name: decision_service
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+    environment:
+      KAFKA_INTERNAL_BOOTSTRAP: ${KAFKA_INTERNAL_BOOTSTRAP}
+      TOPIC_METRICS: ${TOPIC_METRICS}
+      TOPIC_COMMANDS: ${TOPIC_COMMANDS}
+      SIM_PACE: ${SIM_PACE}
+    restart: unless-stopped
+
 volumes:
   kafka_data:
   clickhouse_data:
   grafana_data:
+

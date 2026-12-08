@@ -70,6 +70,8 @@ def main():
         )
         t.start()
 
+    os.makedirs("/app/experiments/sumo_out", exist_ok=True)
+    tripinfo_path = f"/app/experiments/sumo_out/{run_id}_tripinfo.xml"
     sumo_cmd = [
         "sumo",
         "-n", "/app/simulation/maps/network.net.xml",
@@ -78,6 +80,8 @@ def main():
         "--seed", str(seed),
         "--no-step-log", "true",
         "--waiting-time-memory", "1000",
+        "--tripinfo-output", tripinfo_path,
+        "--device.emissions.probability", "1",
     ]
     print(f"[sumo_bridge] Baslatiliyor: {run_id}")
     traci.start(sumo_cmd)
@@ -169,3 +173,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

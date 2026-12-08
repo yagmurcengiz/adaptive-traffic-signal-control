@@ -74,7 +74,7 @@ def main():
         update_env(env_path, scenario, controller, seed)
 
         subprocess.run(
-            ["docker", "compose", "up", "-d", "--force-recreate", "sumo_bridge"],
+            ["docker", "compose", "--profile", "sim", "up", "-d", "--force-recreate", "sumo_bridge"],
             cwd=repo_root,
             check=True,
         )
@@ -88,3 +88,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

@@ -107,6 +107,9 @@ services:
       context: .
       dockerfile: services/producer/Dockerfile
     container_name: sumo_bridge
+    profiles: ["sim"]
+    volumes:
+      - ./experiments/sumo_out:/app/experiments/sumo_out
     depends_on:
       kafka-init:
         condition: service_completed_successfully
@@ -142,4 +145,5 @@ volumes:
   kafka_data:
   clickhouse_data:
   grafana_data:
+
 

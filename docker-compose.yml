@@ -119,11 +119,11 @@ services:
       TOPIC_COMMANDS: ${TOPIC_COMMANDS}
       TOPIC_APPLIED: ${TOPIC_APPLIED}
       TOPIC_RUN_EVENTS: ${TOPIC_RUN_EVENTS}
-      SCENARIO: ${SCENARIO}
-      CONTROLLER: ${CONTROLLER}
-      SEED: ${SEED}
-      SAMPLE_EVERY_STEPS: ${SAMPLE_EVERY_STEPS}
-      SIM_PACE: ${SIM_PACE}
+      SCENARIO: ${SCENARIO:-S1}
+      CONTROLLER: ${CONTROLLER:-fixed}
+      SEED: ${SEED:-11}
+      SAMPLE_EVERY_STEPS: ${SAMPLE_EVERY_STEPS:-1}
+      SIM_PACE: ${SIM_PACE:-0.2}
     restart: "no"
 
   decision_service:
@@ -138,7 +138,7 @@ services:
       KAFKA_INTERNAL_BOOTSTRAP: ${KAFKA_INTERNAL_BOOTSTRAP}
       TOPIC_METRICS: ${TOPIC_METRICS}
       TOPIC_COMMANDS: ${TOPIC_COMMANDS}
-      SIM_PACE: ${SIM_PACE}
+      SIM_PACE: ${SIM_PACE:-0.2}
     restart: unless-stopped
 
   event_sink:
@@ -164,5 +164,6 @@ volumes:
   kafka_data:
   clickhouse_data:
   grafana_data:
+
 
 

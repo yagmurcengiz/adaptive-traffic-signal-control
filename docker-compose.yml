@@ -141,6 +141,25 @@ services:
       SIM_PACE: ${SIM_PACE:-0.2}
     restart: unless-stopped
 
+  event_sink:
+    build: ./services/event_sink
+    container_name: event_sink
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+      clickhouse:
+        condition: service_started
+    environment:
+      KAFKA_INTERNAL_BOOTSTRAP: ${KAFKA_INTERNAL_BOOTSTRAP}
+      TOPIC_COMMANDS: ${TOPIC_COMMANDS}
+      TOPIC_APPLIED: ${TOPIC_APPLIED}
+      CLICKHOUSE_HOST: ${CLICKHOUSE_HOST}
+      CLICKHOUSE_HTTP_PORT_INTERNAL: ${CLICKHOUSE_HTTP_PORT_INTERNAL}
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+      CLICKHOUSE_DB: ${CLICKHOUSE_DB}
+    restart: unless-stopped  
+
 volumes:
   kafka_data:
   clickhouse_data:

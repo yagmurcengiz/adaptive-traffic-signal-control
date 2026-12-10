@@ -1,8 +1,8 @@
 <?xml version='1.0' encoding='utf-8'?>
 <routes xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/routes_file.xsd">
   <vehicle id="incident_breakdown" depart="180.0" color="1,0,0">
-    <route edges="-1049589445#0" />
-    <stop lane="-1049589445#0_0" endPos="45.0" duration="1200.0" />
+    <route edges="200976551#31" />
+    <stop lane="200976551#31_0" endPos="14.2" duration="1200.0" />
   </vehicle>
   <vehicle id="0" depart="0.00">
     <route edges="193794856#2 200976551#37 200976551#38" />

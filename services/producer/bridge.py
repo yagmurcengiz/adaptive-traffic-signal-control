@@ -147,7 +147,7 @@ def main():
                         "lane_id": lane_id,
                         "queue_length": int(traci.lane.getLastStepHaltingNumber(lane_id)),
                         "waiting_time": round(float(traci.lane.getWaitingTime(lane_id)), 3),
-                        "mean_speed": round(float(traci.lane.getLastStepMeanSpeed(lane_id)), 3),
+                        "mean_speed": round(float(traci.lane.getLastStepMeanSpeed(lane_id)), 3) if traci.lane.getLastStepVehicleNumber(lane_id) > 0 else None,
                         "occupancy": round(float(traci.lane.getLastStepOccupancy(lane_id)) / 100.0, 4),
                         "produced_ts": produced_ts,
                     }
@@ -173,4 +173,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 

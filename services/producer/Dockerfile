@@ -21,9 +21,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 ENV SUMO_HOME=/usr/local/lib/python3.12/site-packages/sumo
 ENV PATH="${SUMO_HOME}/bin:${PATH}"
+ENV PROJ_DATA="${SUMO_HOME}/share/proj"
+ENV PROJ_LIB="${SUMO_HOME}/share/proj"
 
 COPY services/producer/bridge.py .
 COPY config /app/config
 COPY simulation /app/simulation
 
 CMD ["python", "-u", "bridge.py"]
+
+

@@ -23,3 +23,4 @@ data/
 Thumbs.db
 
 experiments/results/
+experiments/sumo_out/

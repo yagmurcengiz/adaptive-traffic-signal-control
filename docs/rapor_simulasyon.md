@@ -5,7 +5,7 @@
 Simülasyon çalışma alanı olarak **Kocaeli ili, İzmit ilçe merkezi** sınırları içinde yer alan, merkez koordinatları **40.762883° K, 29.906058° D** olan kent içi yol ağı seçilmiştir. Seçilen bölge; **Adliye, Adliye Parkı, Akçacami Caddesi ve Akçaray güzergâhı** çevresindeki yoğun şehir içi arterler ile bu arterlere bağlanan çok sayıda yan sokağı kapsamaktadır.
 
 - **Harita bağlantısı:** [OpenStreetMap – İzmit Merkez (40.762883, 29.906058)](https://www.openstreetmap.org/#map=16/40.762883/29.906058)
-- **Harita görseli:** `![İzmit Merkez Çalışma Alanı](izmit_harita.png)` *(Harita ekran görüntüsü `docs/izmit_harita.png` olarak eklenecektir.)*
+![İzmit Merkez Çalışma Alanı](izmit_harita.png)
 
 **Seçim gerekçeleri:**
 - **Gerçekçi kentsel yoğunluk:** Gün içi normal akış ile sabah/akşam pik saatleri arasında belirgin trafik talebi farkı gösteren merkezi bir ulaşım koridorudur.
@@ -114,3 +114,4 @@ Adaptif karar servisi (`decision_service`), Spark Structured Streaming tarafınd
 - **Harita Kaynaklı Yan Yol Teleportları:** `S1` normal trafik koşusunda 720 araçtan 34'ünde (**%4.7**) SUMO teleport uyarısı gözlemlenmiştir. Şerit bazlı inceleme, bu uyarıların kontrol edilen sinyalize kavşaklardan (`K1/K2/K3`) değil, OSM haritasındaki sinyalsiz yan yollardaki (`228688741`, `144045138`) yol verme (*yield*) çakışmalarından kaynaklandığını göstermiştir.
 - **Pencere Gecikmesi ve Hız Ölçeği:** Simülasyonun 5× hızda (`SIM_PACE = 0.2`) koşması nedeniyle 10 gerçek saniyelik Spark penceresi yaklaşık 50 simülasyon saniyesine karşılık gelmektedir. Bu durum ani dalgalanmalara tepki süresini uzatsa da hysteresis ve minimum kontrol aralığı ile birlikte kararsız plan salınımlarını tamamen engellemiştir.
 - **Boş Şerit Hız Metriği (`avg_speed`):** `mean_speed: null` kuralı boş şeritlerin kavşak hız ortalamasını şişirmesini önlemek için eklenmiş, özetleme aşamasında `avg_speed` değerleri `0.0` olarak yansıdığından ağ performansı doğrudan SUMO yolculuk çıktıları (`avg_travel_time`, `throughput`, `total_stops`) üzerinden değerlendirilmiştir.
+

@@ -73,19 +73,30 @@ def main():
         print(f"\n[experiments] ({idx}/{total}) Baslatiliyor: {run_id}")
         update_env(env_path, scenario, controller, seed)
 
+        run_env = os.environ.copy()
+        run_env["SCENARIO"] = scenario
+        run_env["CONTROLLER"] = controller
+        run_env["SEED"] = str(seed)
+
         subprocess.run(
             ["docker", "compose", "--profile", "sim", "up", "-d", "--force-recreate", "sumo_bridge"],
             cwd=repo_root,
+            env=run_env,
             check=True,
         )
         wait_for_sumo_bridge()
         print(f"[experiments] ({idx}/{total}) Tamamlandi: {run_id}")
-        if idx < total:
-            time.sleep(args.cooldown)
+
+        # Spark son pencereyi ClickHouse'a yazsin diye kisa bekleme ve ozet kaydi
+        time.sleep(args.cooldown)
+        tripinfo = repo_root / "experiments" / "sumo_out" / f"{run_id}_tripinfo.xml"
+        sum_cmd = [sys.executable, "experiments/summarize_run.py", run_id, "--force"]
+        if tripinfo.exists():
+            sum_cmd.extend(["--tripinfo", str(tripinfo)])
+        subprocess.run(sum_cmd, cwd=repo_root, check=False)
 
     print("\n[experiments] Tum deneyler basariyla tamamlandi.")
 
 
 if __name__ == "__main__":
     main()
-

@@ -50,6 +50,9 @@ def main():
     duration = int(scenarios_cfg.get("run_duration_sec", 1800))
     intersections = scenarios_cfg["intersections"]
     route_file = scenarios_cfg["scenarios"][scenario]["route_file"]
+    seed_route_file = route_file.replace(".rou.xml", f"_seed{seed}.rou.xml")
+    if os.path.exists(f"/app/{seed_route_file}"):
+        route_file = seed_route_file
 
     run_id = f"{scenario}_{controller}_seed{seed}"
     producer = Producer({"bootstrap.servers": bootstrap})

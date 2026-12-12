@@ -14,6 +14,7 @@ SUMO tripinfo dosyasından gelenler (--tripinfo verilirse):
     avg_travel_time, throughput, total_stops, co2_mg
 Dosya verilmezse bu dört alan 0 yazılır.
 """
+
 import argparse
 import math
 import os
@@ -24,10 +25,20 @@ import clickhouse_connect
 from dotenv import load_dotenv
 
 COLS = [
-    "run_id", "scenario", "controller", "seed",
-    "avg_waiting", "avg_queue", "avg_speed", "avg_travel_time",
-    "throughput", "total_stops", "avg_latency_ms", "p95_latency_ms",
-    "records_per_sec", "co2_mg",
+    "run_id",
+    "scenario",
+    "controller",
+    "seed",
+    "avg_waiting",
+    "avg_queue",
+    "avg_speed",
+    "avg_travel_time",
+    "throughput",
+    "total_stops",
+    "avg_latency_ms",
+    "p95_latency_ms",
+    "records_per_sec",
+    "co2_mg",
 ]
 
 
@@ -55,7 +66,8 @@ def traffic_stats(client, run_id):
         SELECT any(scenario), any(controller), any(seed),
                sum(avg_waiting * record_count) / sum(record_count),
                sum(avg_queue * record_count) / sum(record_count),
-               sum(avg_speed * record_count) / sum(record_count),
+               sumIf(avg_speed * record_count, NOT isNaN(avg_speed))
+                   / sumIf(record_count, NOT isNaN(avg_speed)),
                count()
         FROM traffic_metrics
         WHERE run_id = {r:String}
@@ -105,8 +117,15 @@ def latency_stats(client, run_id):
 
 def tripinfo_stats(path):
     """SUMO tripinfo çıktısından seyahat süresi, throughput, duruş ve CO2."""
+    try:
+        root = ET.parse(path).getroot()
+    except ET.ParseError:
+        sys.exit(
+            f"'{path}' tamamlanmamış (kapanış etiketi yok). "
+            "Koşu hâlâ sürüyor ya da yarıda kesilmiş olabilir."
+        )
     durations, stops, co2 = [], 0, 0.0
-    for trip in ET.parse(path).getroot().iter("tripinfo"):
+    for trip in root.iter("tripinfo"):
         durations.append(float(trip.get("duration", 0)))
         stops += int(float(trip.get("waitingCount", 0)))
         emissions = trip.find("emissions")
@@ -116,12 +135,13 @@ def tripinfo_stats(path):
         return 0.0, 0, 0, 0.0
     return sum(durations) / len(durations), len(durations), stops, co2
 
-
 def main():
     parser = argparse.ArgumentParser(description="run_summary satırı üretir")
     parser.add_argument("run_id")
     parser.add_argument("--tripinfo", help="SUMO tripinfo XML dosyası")
-    parser.add_argument("--force", action="store_true", help="mevcut satırın üzerine yaz")
+    parser.add_argument(
+        "--force", action="store_true", help="mevcut satırın üzerine yaz"
+    )
     args = parser.parse_args()
 
     client = get_client()
@@ -131,9 +151,13 @@ def main():
         parameters={"r": args.run_id},
     ).result_rows[0][0]
     if exists and not args.force:
-        sys.exit(f"'{args.run_id}' zaten run_summary içinde. Üzerine yazmak için --force kullan.")
+        sys.exit(
+            f"'{args.run_id}' zaten run_summary içinde. Üzerine yazmak için --force kullan."
+        )
 
-    scenario, controller, seed, waiting, queue, speed, _ = traffic_stats(client, args.run_id)
+    scenario, controller, seed, waiting, queue, speed, _ = traffic_stats(
+        client, args.run_id
+    )
     rps = records_per_sec(client, args.run_id)
     avg_lat, p95_lat = latency_stats(client, args.run_id)
 
@@ -150,9 +174,20 @@ def main():
         )
 
     row = [
-        args.run_id, scenario, controller, int(seed),
-        clean(waiting), clean(queue), clean(speed), travel,
-        throughput, stops, avg_lat, p95_lat, rps, co2,
+        args.run_id,
+        scenario,
+        controller,
+        int(seed),
+        clean(waiting),
+        clean(queue),
+        clean(speed),
+        travel,
+        throughput,
+        stops,
+        avg_lat,
+        p95_lat,
+        rps,
+        co2,
     ]
     client.insert("run_summary", [row], column_names=COLS)
 

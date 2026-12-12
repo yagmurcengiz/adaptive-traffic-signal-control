@@ -23,4 +23,5 @@ data/
 Thumbs.db
 
 experiments/results/
-experiments/sumo_out/
+experiments/sumo_out/1
+experiments/results_fake/

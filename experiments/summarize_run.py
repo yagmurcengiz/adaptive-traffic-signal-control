@@ -117,8 +117,15 @@ def latency_stats(client, run_id):
 
 def tripinfo_stats(path):
     """SUMO tripinfo çıktısından seyahat süresi, throughput, duruş ve CO2."""
+    try:
+        root = ET.parse(path).getroot()
+    except ET.ParseError:
+        sys.exit(
+            f"'{path}' tamamlanmamış (kapanış etiketi yok). "
+            "Koşu hâlâ sürüyor ya da yarıda kesilmiş olabilir."
+        )
     durations, stops, co2 = [], 0, 0.0
-    for trip in ET.parse(path).getroot().iter("tripinfo"):
+    for trip in root.iter("tripinfo"):
         durations.append(float(trip.get("duration", 0)))
         stops += int(float(trip.get("waitingCount", 0)))
         emissions = trip.find("emissions")
@@ -127,7 +134,6 @@ def tripinfo_stats(path):
     if not durations:
         return 0.0, 0, 0, 0.0
     return sum(durations) / len(durations), len(durations), stops, co2
-
 
 def main():
     parser = argparse.ArgumentParser(description="run_summary satırı üretir")

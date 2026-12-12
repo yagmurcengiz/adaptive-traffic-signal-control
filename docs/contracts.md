@@ -1,9 +1,7 @@
-# Servisler Arası Sözleşme (Taslak v0.1)
+# Servisler Arası Sözleşme (v0.2)
 
 Bu dosya, SUMO tarafı ile veri hattı tarafı arasındaki **tek gerçek kaynaktır**.
 Alan adı veya tip değişecekse önce bu dosya güncellenir, sonra kod.
-
-etiketli maddeler iki tarafın onayını bekliyor. Önerilen varsayılan değer yazılıdır.
 
 ## 1. Genel kurallar
 
@@ -13,7 +11,7 @@ etiketli maddeler iki tarafın onayını bekliyor. Önerilen varsayılan değer 
 - Birimler: hız **m/s**, bekleme **saniye**, kuyruk **araç sayısı**, doluluk **0-1 oranı**.
 - Alan adları `snake_case`. Topic adları yalnızca nokta içerir (alt çizgi yok).
 - Topic ve servis adları koda gömülmez, `.env` üzerinden okunur.
-- Mesaj anahtarı (Kafka key): `tls_id`.
+- Mesaj anahtarı (Kafka key): `tls_id` (`run.events` için `run_id`).
 
 ## 2. Topic listesi
 
@@ -22,27 +20,27 @@ etiketli maddeler iki tarafın onayını bekliyor. Önerilen varsayılan değer 
 | `traffic.raw` | sumo_bridge | Spark | `TOPIC_RAW` |
 | `traffic.metrics` | Spark | decision_service | `TOPIC_METRICS` |
 | `control.commands` | decision_service | sumo_bridge, event_sink | `TOPIC_COMMANDS` |
-| `control.applied` | sumo_bridge | event_sink | `TOPIC_APPLIED` (yeni) |
-| `run.events` (opsiyonel) | sumo_bridge | experiments | `TOPIC_RUN_EVENTS` (yeni) |
-
-`control.applied` ve `run.events` topic'leri eklensin mi? Önerim: evet.
-Gerekçe: komutun uygulandığı an (`applied_ts`) yalnızca sumo_bridge'de bilinir.
+| `control.applied` | sumo_bridge | event_sink | `TOPIC_APPLIED` |
+| `run.events` | sumo_bridge | experiments | `TOPIC_RUN_EVENTS` |
 
 ## 3. `traffic.raw`
 
-Üretici: sumo_bridge. **Her kavşağın her giriş şeridi için her örnekleme adımında bir mesaj.**
+Üretici: `sumo_bridge`. **Her kavşağın kontrol edilen her giriş şeridi için her örnekleme adımında bir mesaj.**
+
+- **Şerit seçim kuralı:** Her kavşak için giriş şeritleri başlangıçta TraCI `traci.trafficlight.getControlledLanes(sumo_id)` çağrısıyla alınır ve tekrar eden şerit kimlikleri `sorted(set(...))` ile tekilleştirilir.
+- **`mean_speed: null` kararı:** İlgili şeritte o adımda hiç araç yoksa (`traci.lane.getLastStepVehicleNumber(lane_id) == 0`), SUMO'nun boş şerit için döndürdüğü serbest akış hızının kavşak ortalamasını yapay olarak yükseltmemesi amacıyla `mean_speed` alanı `null` olarak gönderilir. Spark bu `null` değerleri ortalama hesabında otomatik olarak hariç tutar.
 
 ```json
 {
-  "run_id": "S2_adaptive_seed22",
+  "run_id": "S2_adaptive_seed11",
   "scenario": "S2",
   "controller": "adaptive",
-  "seed": 22,
+  "seed": 11,
   "sim_time": 345.0,
-  "tls_id": "K1",
-  "lane_id": "K1_n_0",
-  "queue_length": 7,
-  "waiting_time": 41.5,
+  "tls_id": "K3",
+  "lane_id": "200976551#31_0",
+  "queue_length": 2,
+  "waiting_time": 12.5,
   "mean_speed": 3.2,
   "occupancy": 0.41,
   "produced_ts": 1795675756.123
@@ -54,19 +52,15 @@ Gerekçe: komutun uygulandığı an (`applied_ts`) yalnızca sumo_bridge'de bili
 | `run_id` | string | `{senaryo}_{kontrol}_seed{N}` | bridge üretir |
 | `scenario` | string | `S1`, `S2`, `S3` | config |
 | `controller` | string | `fixed` veya `adaptive` | config |
-| `seed` | int | rastgele tohum | config |
+| `seed` | int | rastgele tohum (`11`, `22`, `33`) | config |
 | `sim_time` | float | simülasyon saniyesi | `simulation.getTime()` |
-| `tls_id` | string | `K1`, `K2`, `K3` (SUMO TLS id'lerinin eşlemesi config'de) | `trafficlight` |
-| `lane_id` | string | giriş şeridi id'si | `lane` |
+| `tls_id` | string | `K1`, `K2`, `K3` (SUMO TLS eşlemesi `scenarios.yaml`) | `trafficlight` |
+| `lane_id` | string | `getControlledLanes()` ile tekilleştirilen giriş şeridi | `lane` |
 | `queue_length` | int | duran araç sayısı | `lane.getLastStepHaltingNumber` |
 | `waiting_time` | float | şeritteki toplam bekleme (sn) | `lane.getWaitingTime` |
-| `mean_speed` | float | ortalama hız (m/s) | `lane.getLastStepMeanSpeed` |
-| `occupancy` | float | doluluk, 0-1 | `lane.getLastStepOccupancy` / 100 |
+| `mean_speed` | float \| null | ortalama hız (m/s); araç sayısı 0 ise `null` | `lane.getLastStepMeanSpeed` |
+| `occupancy` | float | doluluk, 0-1 aralığında | `lane.getLastStepOccupancy` / 100 |
 | `produced_ts` | float | mesajın üretildiği gerçek an | `time.time()` |
-
-TraCI `getLastStepOccupancy` yüzde döndürür (0-100). Önerim: bridge 100'e bölüp 0-1 yollasın.
-`waiting_time` şerit toplamı mı, araç başına ortalama mı? Önerim: şerit toplamı.
-`lane_id` yerine `tls_id` bazında toplanmış tek mesaj mı? Önerim: şerit bazlı kalsın, toplama Spark'ta yapılır.
 
 ## 4. `traffic.metrics`
 
@@ -74,70 +68,90 @@ TraCI `getLastStepOccupancy` yüzde döndürür (0-100). Önerim: bridge 100'e b
 
 ```json
 {
-  "run_id": "S2_adaptive_seed22",
+  "run_id": "S2_adaptive_seed11",
   "scenario": "S2",
   "controller": "adaptive",
-  "seed": 22,
-  "tls_id": "K1",
-  "window_start": "2026-11-26T08:20:00.000Z",
-  "window_end": "2026-11-26T08:20:10.000Z",
-  "avg_queue": 6.4,
-  "max_queue": 11.0,
-  "avg_waiting": 38.2,
-  "avg_speed": 3.9,
-  "avg_occupancy": 0.37,
-  "record_count": 20,
+  "seed": 11,
+  "tls_id": "K3",
+  "window_start": "2026-12-12T10:20:00.000Z",
+  "window_end": "2026-12-12T10:20:10.000Z",
+  "avg_queue": 0.168,
+  "max_queue": 2.0,
+  "avg_waiting": 3.329,
+  "avg_speed": 4.9,
+  "avg_occupancy": 0.08,
+  "record_count": 200,
   "max_produced_ts": 1795675756.123
 }
 ```
 
 - `max_produced_ts`: pencerede görülen en son `produced_ts`. Karar servisi bunu `trigger_produced_ts` olarak kopyalar.
-- Pencereler kayar olduğundan aynı `tls_id` için üst üste binen pencereler gelir. Karar servisi `window_end` ile sıralamalı, tekrarları dikkate almalıdır.
-
-Karar servisi pencere kayması yüzünden her pencerede mi karar versin, yoksa yalnızca `window_end` sınırında mı? Önerim: her mesajda değerlendir, "ardışık pencere" sayacını `window_end` değişimine göre artır.
+- Pencereler kayar olduğundan karar servisi `window_end` değişimini izleyerek aynı pencereyi tekrar saymaz ve ardışık pencere sayacını (`streak`) yalnızca yeni `window_end` geldiğinde günceller.
 
 ## 5. `control.commands`
 
-Üretici: decision_service. Tüketici: sumo_bridge (uygular), event_sink (kaydeder).
+Üretici: `decision_service`. Tüketici: `sumo_bridge` (uygular), `event_sink` (kaydeder).
 
 ```json
 {
-  "run_id": "S2_adaptive_seed22",
-  "tls_id": "K1",
+  "run_id": "S2_adaptive_seed11",
+  "tls_id": "K3",
   "old_plan": "A",
   "new_plan": "B",
-  "reason": "high_queue_3_windows",
+  "reason": "high_congestion_3_windows",
   "trigger_produced_ts": 1795675756.123,
-  "decision_ts": 1795675760.5
+  "decision_ts": 1795675760.512
 }
 ```
 
-- Plan adları: `A` (sabit/baseline), `B` (ana yön uzun yeşil), `C` (yan yön uzun yeşil). SUMO'daki tlLogic `programID` değerleriyle **aynı** olmalı.
-- Komut yalnızca plan **değişeceği** zaman gönderilir.
+| Alan | Tip | Açıklama |
+|---|---|---|
+| `run_id` | string | Komutun ait olduğu koşu kimliği |
+| `tls_id` | string | Hedef kavşak etiketi (`K1`, `K2`, `K3`) |
+| `old_plan` | string | Değişim öncesi aktif plan (`A`, `B`, `C`) |
+| `new_plan` | string | Geçiş yapılacak hedef plan (`A`, `B`, `C`) |
+| `reason` | string | Tetikleyici sebep etiketi (`high_congestion_3_windows`, `medium_congestion_3_windows`, `normal_traffic_3_windows`) |
+| `trigger_produced_ts` | float | Kararı tetikleyen penceredeki `max_produced_ts` |
+| `decision_ts` | float | Kararın verildiği gerçek duvar saati (Unix epoch) |
+
+- Plan adları: `A` (sabit/baz), `B` (yoğun trafik / ana yön uzun yeşil), `C` (orta yoğunluk / yan yön destekli). SUMO `tls_plans.add.xml` içindeki `programID` değerleriyle **aynıdır**.
+- Komut yalnızca plan **değişeceği** zaman ve `controller == "adaptive"` koşularında gönderilir.
+- `decision_service` sürekli çalışır ve durumunu `(run_id, tls_id)` anahtarıyla tutar; yeni bir `run_id` geldiğinde mevcut plan (`A`) ve ardışık pencere sayacı (`0`) otomatik sıfırlanır.
 
 ## 6. `control.applied`
 
-Üretici: sumo_bridge. Komut `setProgram` ile uygulandıktan hemen sonra yazılır.
+Üretici: `sumo_bridge`. Komut `traci.trafficlight.setProgram()` ile uygulandıktan hemen sonra yazılır.
 
 ```json
 {
-  "run_id": "S2_adaptive_seed22",
-  "tls_id": "K1",
+  "run_id": "S2_adaptive_seed11",
+  "tls_id": "K3",
   "new_plan": "B",
   "sim_time": 360.0,
-  "applied_ts": 1795675760.9,
-  "decision_ts": 1795675760.5
+  "applied_ts": 1795675760.904,
+  "decision_ts": 1795675760.512
 }
 ```
 
-## 7. `run.events` (opsiyonel)
+| Alan | Tip | Açıklama |
+|---|---|---|
+| `run_id` | string | Koşu kimliği |
+| `tls_id` | string | Planın uygulandığı kavşak etiketi (`K1`, `K2`, `K3`) |
+| `new_plan` | string | SUMO tarafında etkinleştirilen `programID` (`A`, `B`, `C`) |
+| `sim_time` | float | Planın uygulandığı simülasyon saniyesi |
+| `applied_ts` | float | Uygulama anının gerçek duvar saati (Unix epoch) |
+| `decision_ts` | float | İlgili karar mesajından taşınan karar zamanı |
 
-Koşu başında ve sonunda bir mesaj. Deney otomasyonu koşunun bittiğini buradan anlar.
+## 7. `run.events`
+
+Koşu başında (`start`) ve sonunda (`end`) birer mesaj yazılır.
 
 ```json
-{"run_id": "S2_adaptive_seed22", "event": "start", "sim_time": 0.0, "event_ts": 1795675700.0}
-{"run_id": "S2_adaptive_seed22", "event": "end",   "sim_time": 1800.0, "event_ts": 1795675990.0}
+{"run_id": "S2_adaptive_seed11", "event": "start", "sim_time": 0.0, "event_ts": 1795675700.0}
+{"run_id": "S2_adaptive_seed11", "event": "end", "sim_time": 1800.0, "event_ts": 1795675990.0}
 ```
+
+- Her koşu sonunda SUMO yolculuk çıktısı `experiments/sumo_out/{run_id}_tripinfo.xml` adıyla kaydedilir.
 
 ## 8. Gecikme zinciri
 
@@ -152,36 +166,37 @@ produced_ts ──► max_produced_ts ──► decision_ts ──► applied_ts
 | Analiz + akış (Spark dahil) | `decision_ts - trigger_produced_ts` |
 | Karar → uygulama | `applied_ts - decision_ts` |
 
-Hesaplama `control_events` tablosunda yapılır (Grafana ve `analyze.py` kullanır).
+## 9. Zamanlama parametreleri ve saat ölçeği
 
-## 9. Zamanlama parametreleri
+| Parametre | Değer | Saat ölçeği karşılığı | Tutulduğu yer |
+|---|---|---|---|
+| Örnekleme aralığı | 1 sim sn | 0.2 gerçek sn | `.env` `SAMPLE_EVERY_STEPS` |
+| Hız oranı (`SIM_PACE`) | 0.2 gerçek sn / sim sn | Simülasyon gerçek zamandan ~5x hızlı | `.env` `SIM_PACE` |
+| Spark pencere / kayma / watermark | 10 sn / 5 sn / 5 sn | Gerçek duvar saati (10 sn ≈ 50 sim sn) | `.env` `SPARK_*` |
+| Ardışık pencere (hysteresis) | 2 pencere | İlk karar en erken ~100 sim sn (20 gerçek sn) | `config/thresholds.yaml` |
+| Minimum kontrol aralığı | 30 sim sn | `30 * SIM_PACE = 6` gerçek sn (`cooldown_wall_sec`) | `config/thresholds.yaml` |
+| Koşu süresi | 1800 sim sn | ~360 gerçek sn (~6 dk) | `config/scenarios.yaml` |
 
-| Parametre | Önerilen | Tutulduğu yer |
-|---|---|---|
-| Örnekleme aralığı | her 1 sim saniyesi | `.env` `SAMPLE_EVERY_STEPS` |
-| Hız oranı (gerçek sn / sim sn) | 0.2 (yaklaşık 5 kat hızlı) | `.env` `SIM_PACE` |
-| Spark pencere / kayma / watermark | 10 sn / 5 sn / 5 sn | `.env` `SPARK_*` |
-| Karar servisi minimum kontrol aralığı | 30 sim sn | `config/thresholds.yaml` |
-| Koşu süresi | 1800 sim sn | `config/scenarios.yaml` |
+- Karar servisi minimum kontrol aralığını `min_control_interval_sec * SIM_PACE` formülüyle duvar saatine çevirir; böylece 30 simülasyon saniyesi boyunca aynı kavşakta ikinci kez plan değişimi engellenir.
 
-Spark pencereleri **gerçek zamana** göre işler. Simülasyon hızlandırılırsa pencere = daha çok sim saniyesi demektir. Hız oranı sabit tutulmalı ve raporda belirtilmeli.
-
-## 10. Kimlikler ve adlandırma
+## 10. Kimlikler, seed'ler ve adlandırma
 
 - `run_id`: `{scenario}_{controller}_seed{seed}` (ör. `S1_fixed_seed11`).
-- Seed'ler: `11, 22, 33`.
-- `tls_id` eşlemesi: SUMO'daki gerçek TLS id'leri `config/scenarios.yaml` içinde `K1/K2/K3` etiketlerine eşlenir.
+- Seed'ler: `11, 22, 33`. Her senaryo ve seed için ayrı rota dosyası (`simulation/scenarios/{senaryo}_seed{seed}.rou.xml`, toplam 9 dosya) üretilir; aynı seed'de `fixed` ve `adaptive` birebir aynı araç talebiyle koşar.
+- `tls_id` eşlemesi: SUMO'daki gerçek TLS kimlikleri `config/scenarios.yaml` içinde `K1/K2/K3` etiketlerine eşlenir.
 
 ## 11. Fixed-time koşuları
 
-`[TARTIŞILACAK]` Fixed koşusunda da bridge aynı mesajları `traffic.raw`'a yollar (Spark ve Grafana aynı akışla çalışsın), ancak decision_service çalışmaz ya da komut üretmez. Önerim: evet, `controller=fixed` etiketiyle.
+`controller=fixed` koşularında `sumo_bridge` tüm ham şerit metriklerini aynı biçimde `traffic.raw` topic'ine gönderir (Spark, ClickHouse ve Grafana akışı aynıdır). Ancak `sumo_bridge` komut dinleyicisini başlatmaz ve `decision_service` `controller != "adaptive"` mesajlarını yok sayarak komut üretmez.
 
 ## 12. Alınan kararlar
 
-1. `control.applied` ve `run.events` topic'leri eklendi.
-2. `occupancy` 0-1 aralığındadır, bridge 100'e bölüp gönderir.
+1. `control.applied` ve `run.events` topic'leri aktif olarak kullanılmaktadır.
+2. `occupancy` 0-1 aralığındadır; `sumo_bridge` 100'e bölüp gönderir.
 3. `waiting_time` şerit toplamıdır.
-4. Mesajlar şerit bazlıdır, kavşak toplamını Spark hesaplar.
-5. `SIM_PACE` başlangıçta 0.2, ölçümle ayarlanacak.
-6. Koşular sırayla çalışır.
-7. Mesajlar düz JSON'dur.
+4. `mean_speed` boş şeritlerde (`vehicle_count == 0`) `null` gönderilir.
+5. Giriş şeritleri `getControlledLanes()` çıktısının tekilleştirilmesiyle belirlenir.
+6. Mesajlar şerit bazlıdır, kavşak ortalamalarını Spark hesaplar.
+7. `SIM_PACE = 0.2` sabittir; `min_control_interval_sec = 30` simülasyon saniyesi (`6` gerçek sn) olarak uygulanır.
+8. Koşular sıralı çalışır; `decision_service` durumunu `(run_id, tls_id)` bazında izole eder.
+9. 9 ayrı seed rota dosyası ile 3 senaryo × 2 kontrolcü × 3 seed = 18 deney koşusu yürütülür.

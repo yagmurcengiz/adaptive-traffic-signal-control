@@ -1,14 +1,14 @@
-window_sec: 10
+﻿window_sec: 10
 consecutive_windows: 2
 min_control_interval_sec: 30
 
 levels:
   low:
-    max_queue: 0.3
-    max_waiting_sec: 4.0
+    max_queue: 0.05
+    max_waiting_sec: 0.5
   medium:
-    max_queue: 0.9
-    max_waiting_sec: 14.0
+    max_queue: 0.15
+    max_waiting_sec: 3.0
   high:
-    min_queue: 1.0
-    min_waiting_sec: 15.0
+    min_queue: 0.15
+    min_waiting_sec: 3.0

@@ -6,7 +6,8 @@ Kullanım:
     python experiments/summarize_run.py RUN_ID --force      # mevcut satırın üzerine yaz
 
 ClickHouse'tan hesaplananlar:
-    avg_waiting, avg_queue, avg_speed   (traffic_metrics, kayıt sayısıyla ağırlıklı)
+    avg_waiting, avg_queue, avg_speed   (traffic_metrics, kayıt sayısıyla ağırlıklı;
+                                         hız için araç olmayan (NaN) pencereler hariç)
     avg_latency_ms, p95_latency_ms      (control_events)
     records_per_sec                     (traffic_metrics, pencere başına ortalama)
 
@@ -14,7 +15,6 @@ SUMO tripinfo dosyasından gelenler (--tripinfo verilirse):
     avg_travel_time, throughput, total_stops, co2_mg
 Dosya verilmezse bu dört alan 0 yazılır.
 """
-
 import argparse
 import math
 import os
@@ -25,20 +25,10 @@ import clickhouse_connect
 from dotenv import load_dotenv
 
 COLS = [
-    "run_id",
-    "scenario",
-    "controller",
-    "seed",
-    "avg_waiting",
-    "avg_queue",
-    "avg_speed",
-    "avg_travel_time",
-    "throughput",
-    "total_stops",
-    "avg_latency_ms",
-    "p95_latency_ms",
-    "records_per_sec",
-    "co2_mg",
+    "run_id", "scenario", "controller", "seed",
+    "avg_waiting", "avg_queue", "avg_speed", "avg_travel_time",
+    "throughput", "total_stops", "avg_latency_ms", "p95_latency_ms",
+    "records_per_sec", "co2_mg",
 ]
 
 
@@ -135,13 +125,12 @@ def tripinfo_stats(path):
         return 0.0, 0, 0, 0.0
     return sum(durations) / len(durations), len(durations), stops, co2
 
+
 def main():
     parser = argparse.ArgumentParser(description="run_summary satırı üretir")
     parser.add_argument("run_id")
     parser.add_argument("--tripinfo", help="SUMO tripinfo XML dosyası")
-    parser.add_argument(
-        "--force", action="store_true", help="mevcut satırın üzerine yaz"
-    )
+    parser.add_argument("--force", action="store_true", help="mevcut satırın üzerine yaz")
     args = parser.parse_args()
 
     client = get_client()
@@ -151,13 +140,9 @@ def main():
         parameters={"r": args.run_id},
     ).result_rows[0][0]
     if exists and not args.force:
-        sys.exit(
-            f"'{args.run_id}' zaten run_summary içinde. Üzerine yazmak için --force kullan."
-        )
+        sys.exit(f"'{args.run_id}' zaten run_summary içinde. Üzerine yazmak için --force kullan.")
 
-    scenario, controller, seed, waiting, queue, speed, _ = traffic_stats(
-        client, args.run_id
-    )
+    scenario, controller, seed, waiting, queue, speed, _ = traffic_stats(client, args.run_id)
     rps = records_per_sec(client, args.run_id)
     avg_lat, p95_lat = latency_stats(client, args.run_id)
 
@@ -174,20 +159,9 @@ def main():
         )
 
     row = [
-        args.run_id,
-        scenario,
-        controller,
-        int(seed),
-        clean(waiting),
-        clean(queue),
-        clean(speed),
-        travel,
-        throughput,
-        stops,
-        avg_lat,
-        p95_lat,
-        rps,
-        co2,
+        args.run_id, scenario, controller, int(seed),
+        clean(waiting), clean(queue), clean(speed), travel,
+        throughput, stops, avg_lat, p95_lat, rps, co2,
     ]
     client.insert("run_summary", [row], column_names=COLS)
 

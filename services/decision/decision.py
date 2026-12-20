@@ -25,14 +25,18 @@ def main():
     topic_metrics = os.getenv("TOPIC_METRICS") or "traffic.metrics"
     topic_commands = os.getenv("TOPIC_COMMANDS") or "control.commands"
     sim_pace = float(os.getenv("SIM_PACE") or "0.2")
+    max_metric_age_sec = float(os.getenv("MAX_METRIC_AGE_SEC") or "60")
 
     thresholds = load_yaml("/app/config/thresholds.yaml")
-    req_windows = int(thresholds.get("consecutive_windows", 2))
+    req_windows = int(thresholds.get("consecutive_windows", 3))
     min_interval_sim = float(thresholds.get("min_control_interval_sec", 30))
     cooldown_wall_sec = min_interval_sim * sim_pace
     levels = thresholds["levels"]
 
-    print(f"[decision_service] Baglaniyor -> broker={bootstrap}, topic={topic_metrics}")
+    print(
+        f"[decision_service] Baglaniyor -> broker={bootstrap}, topic={topic_metrics}, "
+        f"max_age={max_metric_age_sec}s, cooldown={cooldown_wall_sec}s ({min_interval_sim} sim s)"
+    )
     consumer = Consumer(
         {
             "bootstrap.servers": bootstrap,
@@ -44,6 +48,8 @@ def main():
     consumer.subscribe([topic_metrics])
 
     states = {}
+    active_run_id = None
+    active_run_ts = 0.0
     msg_count = 0
 
     while True:
@@ -60,23 +66,38 @@ def main():
             print(f"[decision_service] JSON hatasi: {exc}")
             continue
 
+        now_ts = time.time()
+        produced_ts = float(data.get("max_produced_ts") or 0.0)
+        if produced_ts > 0.0 and (now_ts - produced_ts) > max_metric_age_sec:
+            continue
+
+        run_id = data.get("run_id")
+        tls_id = data.get("tls_id")
+        if not run_id or not tls_id:
+            continue
+
+        if active_run_id is None or run_id == active_run_id:
+            active_run_id = run_id
+            active_run_ts = max(active_run_ts, produced_ts or now_ts)
+        elif (produced_ts or now_ts) >= active_run_ts:
+            print(f"[decision_service] Aktif kosu degisti: {active_run_id} -> {run_id}")
+            active_run_id = run_id
+            active_run_ts = produced_ts or now_ts
+        else:
+            continue
+
         msg_count += 1
         if msg_count % 5 == 1:
             print(
-                f"[decision_service] Metrik alindi: run={data.get('run_id')} "
-                f"ctrl={data.get('controller')} tls={data.get('tls_id')} "
+                f"[decision_service] Metrik alindi: run={run_id} "
+                f"ctrl={data.get('controller')} tls={tls_id} "
                 f"q={data.get('avg_queue')} w={data.get('avg_waiting')}"
             )
 
         if data.get("controller") != "adaptive":
             continue
 
-        run_id = data.get("run_id")
-        tls_id = data.get("tls_id")
         window_end = str(data.get("window_end", ""))
-        if not run_id or not tls_id:
-            continue
-
         key = (run_id, tls_id)
         st = states.setdefault(
             key,
@@ -105,7 +126,6 @@ def main():
             st["candidate_reason"] = reason
             st["streak"] = 1
 
-        now_ts = time.time()
         if (
             st["streak"] >= req_windows
             and target_plan != st["current_plan"]
@@ -117,7 +137,7 @@ def main():
                 "old_plan": st["current_plan"],
                 "new_plan": target_plan,
                 "reason": reason,
-                "trigger_produced_ts": float(data.get("max_produced_ts", now_ts)),
+                "trigger_produced_ts": produced_ts or now_ts,
                 "decision_ts": now_ts,
             }
             producer.produce(

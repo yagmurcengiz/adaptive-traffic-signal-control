@@ -85,6 +85,19 @@ def main():
             check=True,
         )
         wait_for_sumo_bridge()
+        log_dir = repo_root / "experiments" / "sumo_out"
+        log_dir.mkdir(parents=True, exist_ok=True)
+        log_res = subprocess.run(
+            ["docker", "logs", "sumo_bridge"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        log_text = (log_res.stdout or "") + "\n" + (log_res.stderr or "")
+        (log_dir / f"{run_id}.log").write_text(log_text, encoding="utf-8")
+        tp_count = log_text.count("Teleporting vehicle")
+        print(f"[experiments] Log kaydedildi: experiments/sumo_out/{run_id}.log (teleport={tp_count})")
         print(f"[experiments] ({idx}/{total}) Tamamlandi: {run_id}")
 
         # Spark son pencereyi ClickHouse'a yazsin diye kisa bekleme ve ozet kaydi

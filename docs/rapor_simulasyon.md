@@ -115,3 +115,42 @@ Adaptif karar servisi (`decision_service`), Spark Structured Streaming tarafınd
 - **Pencere Gecikmesi ve Hız Ölçeği:** Simülasyonun 5× hızda (`SIM_PACE = 0.2`) koşması nedeniyle 10 gerçek saniyelik Spark penceresi yaklaşık 50 simülasyon saniyesine karşılık gelmektedir. Bu durum ani dalgalanmalara tepki süresini uzatsa da hysteresis ve minimum kontrol aralığı ile birlikte kararsız plan salınımlarını tamamen engellemiştir.
 - **Boş Şerit Hız Metriği (`avg_speed`):** `mean_speed: null` kuralı boş şeritlerin kavşak hız ortalamasını şişirmesini önlemek için eklenmiş, özetleme aşamasında `avg_speed` değerleri `0.0` olarak yansıdığından ağ performansı doğrudan SUMO yolculuk çıktıları (`avg_travel_time`, `throughput`, `total_stops`) üzerinden değerlendirilmiştir.
 
+
+
+---
+
+## Final Kalibrasyon, Teleport ??z?m? ve 18 Ko?u Bulgular?
+
+### 1. Talep Kalibrasyonu ve Teleport ??z?m?
+* **Sorun Tespiti:** ?lk `S1` (`-p 2.5`, 720 ara?) ko?ular?nda 34?37 adet `yield` kaynakl? teleport tespit edildi. Analiz sonucunda teleport olu?an ?eritlerin (`228688741#*`, `144045138#*`, `114332401#*`) `K1?K3` kav?aklar?na ba?l? olmad???, en yak?n `K3`'e 174?416 m mesafedeki sinyalsiz OSM yan sokaklar?nda (`priority` ve `right_before_left` kav?aklar?, ?zellikle `1576266796` ve `--junctions.join` ile birle?en `cluster_*` kav?aklar?) d???mlenme yaratt??? g?r?ld?. Ayr?ca izlenen `K1?K3` ?eritlerinde kuyruk neredeyse hi? olu?muyordu (`0.02?0.03` ara?).
+* **??z?m:** Taban `S1` talebi `-p 4.0` (450 ara?) olarak kalibre edildi. `S2` (yo?un saat) ve `S3` (300?1200 sn ani yo?unluk) senaryolar?nda ek ak??lar yan sokaklar yerine do?rudan `K3 -> K1`, `K3 -> K2` ve `K3` yan kol koridorlar?na y?nlendirildi (`seed 11, 22, 33` ile 9 yeni rota dosyas?).
+* **Do?rulama:** 18 final ko?usunun 14'?nde teleport say?s? **0**, yaln?zca `seed22` ko?ular?nda **3?4** seviyesine indi.
+
+### 2. Kav?ak T?rleri ve Plan A / B / C Faz Tablosu
+?zlenen 3 ana kav?ak (`traffic_light`) d???ndaki ?evre yan sokaklar `priority`, `right_before_left` ve `dead_end` tipindedir.
+
+| Kav?ak | SUMO TLS ID | Plan A (Normal) | Plan B (Yo?un) | Plan C (Orta / Alternatif) |
+| :--- | :--- | :--- | :--- | :--- |
+| **K1** | `6520959034` | 82s `G`, 3s `y`, 5s `r` (90s) | 131s `G`, 3s `y`, 5s `r` (139s) | 57s `G`, 3s `y`, 5s `r` (65s) |
+| **K2** | `9449574120` | 82s `GG`, 3s `yy`, 5s `rr` (90s) | 131s `GG`, 3s `yy`, 5s `rr` (139s) | 57s `GG`, 3s `yy`, 5s `rr` (65s) |
+| **K3** | `cluster_1295374310_...` | 27s `GGGrr`, 3s `yyyrr`, 27s `rrrGG`, 3s `rrryy`, 30s `GGGrr` (90s) | 43s `GGGrr`, 3s `yyyrr`, 19s `rrrGG`, 3s `rrryy`, 21s `GGGrr` (89s) | 19s `GGGrr`, 3s `yyyrr`, 43s `rrrGG`, 3s `rrryy`, 48s `GGGrr` (116s) |
+
+### 3. Karar Servisi (`decision_service`) ve Yeni E?ik Tablosu
+* Eski Kafka metriklerinin yeniden i?lenmesini ?nlemek i?in `max_produced_ts` ya?? **60 saniyeden eski** olan veya aktif `run_id` ile e?le?meyen metrikler filtrelendi.
+* Spark pencere ayarlar? (`10 sn` pencere / `5 sn` kayma / `5 sn` watermark) korunarak `config/thresholds.yaml` yeni kuyruk ?l?e?ine g?re g?ncellendi (`consecutive_windows: 3`, `min_control_interval_sec: 60` sim sn):
+
+| Seviye | Hedef Plan | Kuyruk E?i?i (`avg_queue`) | Bekleme E?i?i (`avg_waiting`) |
+| :--- | :---: | :--- | :--- |
+| **Low** | Plan A | `<= 1.0` ara? | `<= 10.0` sn |
+| **Medium** | Plan C | `1.0 < q < 3.0` ara? | `10.0 < w < 25.0` sn |
+| **High** | Plan B | `>= 3.0` ara? | `>= 25.0` sn |
+
+### 4. Final 18 Ko?u ?zeti ve K?s?tlar
+| Senaryo | Kontrol | Ort. Bekleme (sn) | Ort. Kuyruk | Ort. H?z (m/s) | Seyahat S?resi (sn) | Throughput (ara?) |
+| :---: | :--- | :---: | :---: | :---: | :---: | :---: |
+| **S1** | Fixed / Adaptive | 0.36 / 0.36 | 0.02 / 0.02 | 4.12 / 4.17 | 192.74 / 192.74 | 387.0 / 387.0 |
+| **S2** | Fixed / Adaptive | 15.09 / 19.79 | 0.71 / 0.83 | 3.55 / 3.43 | 146.71 / 154.69 | 749.7 / 726.7 |
+| **S3** | Fixed / Adaptive | 13.01 / 24.17 | 0.60 / 0.89 | 3.59 / 3.26 | 162.39 / 176.56 | 658.3 / 650.3 |
+
+* **Kontrol Kararl?l???:** `S1` ko?ular?nda plan de?i?imi tetiklenmedi (`0` ge?i?); `S2` ve `S3` adaptif ko?ular?nda `K3` kav?a??nda titreme olmadan ko?u ba??na `1` ge?i? ger?ekle?ti ve u?tan uca gecikme `8.8?9.8 sn` band?nda kald?.
+* **Performans Yorumu ve K?s?t:** `S2` ve `S3` senaryolar?nda adaptif kontrol?n sabit plana g?re daha y?ksek bekleme ?retmesinin temel sebebi, `K3` Plan B'nin ana koridora (`GGGrr`) ek ye?il verirken yan kol ye?ilini (`rrrGG`) 27 sn'den 19 sn'ye d???rmesidir. ?ki y?n?n de yo?un oldu?u senaryolarda sabit kural tabanl? plan ge?i?i yan kolda kuyruk birikmesine yol a?maktad?r; sonraki a?amada y?n bazl? (faz-duyarl?) kuyruk ?l??m? veya Plan B/C faz optimizasyonu ile bu fark tersine ?evrilebilir.

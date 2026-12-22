@@ -1,8 +1,10 @@
 """run_summary tablosundan fixed vs adaptive karşılaştırması üretir.
 
 Kullanım (depo ana klasöründen):
-    python experiments/analyze.py          # gerçek koşular -> experiments/results/
-    python experiments/analyze.py --fake   # FAKE_ koşular  -> experiments/results_fake/ (commit'lenmez)
+    python experiments/analyze.py                          # gerçek koşular (ClickHouse) -> experiments/results/
+    python experiments/analyze.py --csv experiments/results/run_summary.csv
+                                                           # ClickHouse olmadan, CSV'den (aynı çıktılar)
+    python experiments/analyze.py --fake                   # FAKE_ koşular -> experiments/results_fake/ (commit'lenmez)
 
 Çıktılar:
     summary_stats.csv         senaryo x kontrol bazında ortalama ve standart sapma
@@ -13,33 +15,41 @@ Kullanım (depo ana klasöründen):
 import os
 import sys
 
-import clickhouse_connect
 import matplotlib
 
 matplotlib.use("Agg")  # ekran gerektirmeyen backend
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from dotenv import load_dotenv
-
-load_dotenv()
 
 USE_FAKE = "--fake" in sys.argv
 OUT = "experiments/results_fake" if USE_FAKE else "experiments/results"
 os.makedirs(OUT, exist_ok=True)
 
-client = clickhouse_connect.get_client(
-    host="localhost",
-    port=int(os.getenv("CLICKHOUSE_HTTP_PORT", "8123")),
-    username=os.environ["CLICKHOUSE_USER"],
-    password=os.environ["CLICKHOUSE_PASSWORD"],
-    database=os.getenv("CLICKHOUSE_DB", "traffic"),
-)
+CSV_PATH = sys.argv[sys.argv.index("--csv") + 1] if "--csv" in sys.argv else None
 
-condition = "startsWith(run_id, 'FAKE_')" if USE_FAKE else "NOT startsWith(run_id, 'FAKE_')"
-df = client.query_df(f"SELECT * FROM run_summary WHERE {condition}")
+if CSV_PATH:
+    # ClickHouse gerekmez: run_summary dışa aktarımı (CSV) okunur
+    df = pd.read_csv(CSV_PATH)
+    is_fake = df["run_id"].astype(str).str.startswith("FAKE_")
+    df = df[is_fake] if USE_FAKE else df[~is_fake]
+else:
+    import clickhouse_connect
+    from dotenv import load_dotenv
+
+    load_dotenv()
+    client = clickhouse_connect.get_client(
+        host="localhost",
+        port=int(os.getenv("CLICKHOUSE_HTTP_PORT", "8123")),
+        username=os.environ["CLICKHOUSE_USER"],
+        password=os.environ["CLICKHOUSE_PASSWORD"],
+        database=os.getenv("CLICKHOUSE_DB", "traffic"),
+    )
+    condition = "startsWith(run_id, 'FAKE_')" if USE_FAKE else "NOT startsWith(run_id, 'FAKE_')"
+    df = client.query_df(f"SELECT * FROM run_summary WHERE {condition}")
+
 if df.empty:
-    raise SystemExit("run_summary tablosunda uygun satır yok.")
+    raise SystemExit("run_summary içinde uygun satır yok.")
 
 # Araç başına CO2 (varış yapan araç sayısı iki kontrolde farklı olabilir)
 df["co2_per_vehicle_mg"] = df["co2_mg"] / df["throughput"].where(df["throughput"] > 0)

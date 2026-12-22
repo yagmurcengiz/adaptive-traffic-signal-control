@@ -1,158 +1,106 @@
-﻿# Simülasyon, Senaryo Tasarımı ve Deneysel Değerlendirme Raporu
+# Sim?lasyon, Senaryo Tasar?m? ve Deneysel De?erlendirme Raporu
 
-## 1. Gerçek Konum ve Harita Seçim Gerekçesi
+## 1. Ger?ek Konum ve Harita Se?im Gerek?esi
 
-Simülasyon çalışma alanı olarak **Kocaeli ili, İzmit ilçe merkezi** sınırları içinde yer alan, merkez koordinatları **40.762883° K, 29.906058° D** olan kent içi yol ağı seçilmiştir. Seçilen bölge; **Adliye, Adliye Parkı, Akçacami Caddesi ve Akçaray güzergâhı** çevresindeki yoğun şehir içi arterler ile bu arterlere bağlanan çok sayıda yan sokağı kapsamaktadır.
+Sim?lasyon ?al??ma alan? olarak **Kocaeli ili, ?zmit il?e merkezi** s?n?rlar? i?inde yer alan, merkez koordinatlar? **40.762883? K, 29.906058? D** olan kent i?i yol a?? se?ilmi?tir. Se?ilen b?lge; **Adliye, Adliye Park?, Ak?acami Caddesi ve merkez arterler** ?evresindeki yo?un ?ehir i?i caddeler ile bu caddelere ba?lanan ?ok say?da yan soka?? kapsamaktad?r.
 
-- **Harita bağlantısı:** [OpenStreetMap – İzmit Merkez (40.762883, 29.906058)](https://www.openstreetmap.org/#map=16/40.762883/29.906058)
-![İzmit Merkez Çalışma Alanı](izmit_harita.png)
+- **Harita ba?lant?s?:** [OpenStreetMap ? ?zmit Merkez (40.762883, 29.906058)](https://www.openstreetmap.org/#map=16/40.762883/29.906058)
 
-**Seçim gerekçeleri:**
-- **Gerçekçi kentsel yoğunluk:** Gün içi normal akış ile sabah/akşam pik saatleri arasında belirgin trafik talebi farkı gösteren merkezi bir ulaşım koridorudur.
-- **Ardışık sinyalize kavşak yapısı:** Birbirine yakın konumlu üç sinyalize kavşak (`K1`, `K2`, `K3`) üzerinden adaptif kontrolün kuyruk ve bekleme yayılımına etkisi doğrudan gözlemlenebilir.
-- **Darboğaz ve yan yol etkileşimi:** Ana arterlere bağlanan dar yan sokaklar, özellikle `S3` arıza/şerit kapanması senaryosunda gerçekçi tıkanıklık ve kuyruk geri beslemesi (*spillback*) üretmeye elverişlidir.
-- **Açık ve yeniden üretilebilir veri:** Yol geometrisi, şerit sayıları ve kavşak bağlantıları OpenStreetMap (`map.osm`) üzerinden alınarak `netconvert` ile `simulation/maps/network.net.xml` ağına dönüştürülmüştür.
+![?zmit Merkez ?al??ma Alan?](izmit_harita.png)
 
----
-
-## 2. Veri ve Senaryo Hazırlama (OSM'den SUMO'ya, S1/S2/S3 ve Seed'ler)
-
-Trafik simülasyonu **Eclipse SUMO 1.28.0** üzerinde yürütülmüştür. Ağ üzerindeki üç sinyalize kavşak, servisler arası sözleşme (`docs/contracts.md` v0.2) gereği kısa etiketlerle eşlenmiştir:
-
-- **K1:** `6520959034`
-- **K2:** `9449574120`
-- **K3:** `cluster_1295374310_4883615017_6520929986_9585907953`
-
-Her kavşağın izlenen giriş şeritleri başlangıçta TraCI `getControlledLanes()` çağrısıyla alınıp `sorted(set(...))` ile tekilleştirilmiştir. Boş şeritlerin serbest akış hızlarının kavşak ortalamasını yapay olarak yükseltmesini önlemek için araç sayısının sıfır olduğu adımlarda `mean_speed` alanı `null` olarak üretilmiştir.
-
-Trafik talebi, SUMO `randomTrips.py` ve `duarouter` araçlarıyla **3 senaryo** ve **3 farklı rastgele tohum (`seed = 11, 22, 33`)** için toplam **9 ayrı rota dosyası** (`simulation/scenarios/{senaryo}_seed{seed}.rou.xml`) halinde üretilmiştir. Sabit zamanlı (`fixed`) ve adaptif (`adaptive`) kontrolcüler aynı seed altında birebir aynı araç talebiyle karşılaştırılmıştır:
-
-| Senaryo | Kod | Süre (sim sn) | Araç Çıkış Aralığı (`-p`) | Toplam Araç | Açıklama |
-| :--- | :---: | :---: | :---: | :---: | :--- |
-| Normal Akış | `S1` | 1800 | 2.5 sn | 720 | Dengeli, olağan şehir içi trafik akışı |
-| Yoğun Saat | `S2` | 1800 | 0.8 sn | 2251 | Yüksek talep ve kavşak doygunluğu |
-| Arıza / Darboğaz | `S3` | 1800 | 1.2 sn | 1501 | `t = 180 sn`'de `200976551#31_0` şeridinde 1200 sn süren duran araç (`incident_breakdown`) |
+**Se?im gerek?eleri ve a? temizli?i:**
+- **OSM a? temizli?i:** ?lk d?n???mde `K1` d???m?n?n yaln?zca tramvaya ait (`railway.tram`) bir sinyal oldu?u ve kesim s?n?r?nda kopuk yol adalar?n?n kald??? tespit edilmi?tir. Bu nedenle `simulation/maps/map.osm` dosyas? `netconvert` ile `--keep-edges.by-vclass passenger`, `--keep-edges.components 1`, `--tls.discard-simple` ve `--tls.set` parametreleri kullan?larak yaln?zca binek ara? yollar?ndan olu?an tek ba?l? bir a?a (`simulation/maps/network.net.xml`) d?n??t?r?lm??t?r.
+- **Ba?lant?l? 3 ger?ek ara? kav?a?? (`K1`, `K2`, `K3`):** Birbirine 280?455 metre mesafede, t?m y?n ?iftleri aras?nda ?ift y?nl? tam ba?lant?l? (*strongly connected*) 3 ?ok kollu ara? kav?a?? sinyalize edilmi?tir. ?evre yan sokaklar `priority`, `right_before_left` ve `dead_end` tipindedir.
+- **A??k ve yeniden ?retilebilir veri:** Yol geometrisi, ?erit say?lar? ve kav?ak ba?lant?lar? OpenStreetMap (ODbL) ?zerinden al?nm?? olup t?m senaryo ve rota dosyalar? depoda sabittir.
 
 ---
 
-## 3. Karar Eşikleri, Hysteresis ve Minimum Kontrol Aralığı
+## 2. Veri ve Senaryo Haz?rlama (OSM'den SUMO'ya, S1/S2/S3 ve Seed'ler)
 
-Adaptif karar servisi (`decision_service`), Spark Structured Streaming tarafından 10 saniyelik kayar pencerelerde üretilen kavşak ortalamalarını (`avg_queue`, `avg_waiting`) `config/thresholds.yaml` dosyasındaki kalibre eşiklerle karşılaştırarak hedef sinyal planını (`A`, `B`, `C`) belirler. Eşikler, yoğun saat (`S2`) senaryosunda gözlemlenen kuyruk ve bekleme dağılımlarının `p75` ve `p90` yüzdelik dilimleri temel alınarak kalibre edilmiştir.
+Trafik sim?lasyonu **Eclipse SUMO 1.28.0** ?zerinde y?r?t?lm??t?r. A? ?zerindeki ?? sinyalize kav?ak, servisler aras? s?zle?me (`docs/contracts.md`) gere?i k?sa etiketlerle e?lenmi?tir:
 
-### Parametre Tablosu (`config/thresholds.yaml`)
-
-| Parametre / Seviye | Değişken | Değer | Açıklama / Hedef Plan |
-| :--- | :--- | :---: | :--- |
-| Pencere süresi | `window_sec` | `10 sn` | Spark analiz penceresi (`SIM_PACE = 0.2` ile ≈ 50 sim sn) |
-| Ardışık pencere (Hysteresis) | `consecutive_windows` | `2` | Plan değişimi için koşulun art arda sağlanması gereken farklı `window_end` sayısı |
-| Minimum kontrol aralığı | `min_control_interval_sec` | `30 sim sn` | Aynı kavşakta iki değişim arası bekleme (`30 × 0.2 = 6` gerçek sn) |
-| **Düşük Yoğunluk (`low`)** | `max_queue` / `max_waiting_sec` | `<= 0.05` / `<= 0.5 sn` | Normal akış — **Plan A** (sabit/baz plan) |
-| **Orta Yoğunluk (`medium`)** | `max_queue` / `max_waiting_sec` | `<= 0.15` / `<= 3.0 sn` | Artan yük — **Plan C** (yan yön destekli plan) |
-| **Yüksek Yoğunluk (`high`)** | `min_queue` / `min_waiting_sec` | `> 0.15` / `> 3.0 sn` | Darboğaz / doygunluk — **Plan B** (ana yön uzun yeşil) |
-
-### Zaman Ölçeği ve Kararlılık Mekanizmaları
-
-| Zamanlama Parametresi | Değer | Duvar Saati Karşılığı |
-| :--- | :--- | :--- |
-| Simülasyon hız oranı (`SIM_PACE`) | 0.2 gerçek sn / sim sn | ~5× gerçek zaman hızı |
-| Örnekleme aralığı (`SAMPLE_EVERY_STEPS`) | 1 sim sn | 0.2 gerçek sn |
-| Spark pencere / kayma / watermark | 10 sn / 5 sn / 5 sn | 10 gerçek sn ≈ 50 sim sn |
-| Minimum kontrol aralığı (`min_control_interval_sec`) | 30 sim sn | 6 gerçek sn |
-| Tek deney koşusu süresi | 1800 sim sn | ~6 dakika |
-
-- **Hysteresis Koruması:** Tek bir pencerede oluşan anlık sıçramaların plan titremesine (*oscillation*) yol açmaması için `consecutive_windows: 2` kuralı uygulanır. Buna göre bir kavşakta ilk adaptif karar en erken iki ardışık 10 saniyelik pencere sonunda (~100 simülasyon saniyesi) üretilir.
-- **Minimum Kontrol Aralığı (`cooldown`):** Plan değişikliği uygulanan bir kavşak, `30` simülasyon saniyesi (`6` duvar saati saniyesi) boyunca kilitli tutulur; bu süre içinde yeni `control.commands` mesajı üretilmez.
-
----
-
-## 4. Deneysel Sonuçlar (18 Koşu Karşılaştırması)
-
-3 senaryo × 2 kontrolcü × 3 seed olmak üzere toplam **18 deney koşusu** (`experiments/run_experiments.py`) sıralı olarak yürütülmüş, her koşunun özet metrikleri ClickHouse `traffic.run_summary` tablosuna kaydedilip `experiments/analyze.py` ile analiz edilmiştir.
-
-| Senaryo | Metrik | Sabit (`fixed`) | Adaptif (`adaptive`) | İyileşme (%) |
-| :--- | :--- | :---: | :---: | :---: |
-| **S1** (Normal) | Kavşak Ort. Bekleme (sn) | 0.60 | **0.50** | **+%16.61** |
-| **S1** (Normal) | Kavşak Ort. Kuyruk | 0.03 | **0.02** | **+%31.45** |
-| **S1** (Normal) | Ort. Seyahat Süresi (sn) | 259.54 | 264.29 | -%1.83 |
-| **S1** (Normal) | Toplam Duruş Sayısı | 752.67 | **671.67** | **+%10.76** |
-| **S1** (Normal) | Tamamlanan Araç (Throughput) | 321.00 | 306.00 | -%4.67 |
-| **S1** (Normal) | Toplam CO₂ Emisyonu (kg) | 119.93 | **115.75** | **+%3.49** |
-| **S2** (Yoğun) | Kavşak Ort. Bekleme (sn) | 0.42 | 0.53 | -%26.97 |
-| **S2** (Yoğun) | Kavşak Ort. Kuyruk | 0.02 | 0.03 | -%11.41 |
-| **S2** (Yoğun) | Ort. Seyahat Süresi (sn) | 463.35 | **459.09** | **+%0.92** |
-| **S2** (Yoğun) | Toplam Duruş Sayısı | 437.00 | 440.00 | -%0.69 |
-| **S2** (Yoğun) | Tamamlanan Araç (Throughput) | 201.67 | **206.33** | **+%2.31** |
-| **S2** (Yoğun) | Toplam CO₂ Emisyonu (kg) | 120.62 | 120.67 | -%0.05 |
-| **S3** (Arıza) | Kavşak Ort. Bekleme (sn) | 0.36 | **0.32** | **+%10.45** |
-| **S3** (Arıza) | Kavşak Ort. Kuyruk | 0.02 | **0.02** | **+%14.66** |
-| **S3** (Arıza) | Ort. Seyahat Süresi (sn) | 422.68 | **421.50** | **+%0.28** |
-| **S3** (Arıza) | Toplam Duruş Sayısı | 419.33 | **416.33** | **+%0.72** |
-| **S3** (Arıza) | Tamamlanan Araç (Throughput) | 200.33 | 200.00 | -%0.17 |
-| **S3** (Arıza) | Toplam CO₂ Emisyonu (kg) | 114.46 | **113.88** | **+%0.51** |
-
-- **S1 (Normal Akış):** Adaptif kontrol, sinyalize kavşaklardaki ortalama bekleme süresini **%16.61**, ortalama kuyruk uzunluğunu **%31.45** ve toplam duruş sayısını **%10.76** azaltarak en belirgin kavşak düzeyi rahatlamayı sağlamıştır.
-- **S2 (Yoğun Saat):** Yüksek talep altında tamamlanan araç sayısı 3 seed ortalamasında **%2.31 artmış** (`201.67 -> 206.33`), ortalama seyahat süresi **%0.92 kısalmıştır**. Özellikle `seed 33` koşusunda tamamlanan araç sayısı `208 -> 222` (**+%6.73**) yükselirken seyahat süresi `437.13 -> 424.36 sn` düşmüştür.
-- **S3 (Arıza / Darboğaz):** Şerit daralması ve uzun süreli duruş içeren arıza senaryosunda adaptif kontrol, bekleme (**-%10.45**), kuyruk (**-%14.66**), duruş (**-%0.72**), seyahat süresi (**-%0.28**) ve CO₂ (**-%0.51**) metriklerinin tamamında sabit zamanlı kontrole kıyasla tutarlı iyileşme göstermiştir.
-
----
-
-## 5. Çevresel Etki (CO₂) ve Sistem Gecikme Performansı
-
-- **CO₂ Emisyonu:** SUMO `tripinfo` emisyon çıktıları (`CO2_abs`) incelendiğinde, adaptif kontrol `S1` senaryosunda toplam CO₂ salımını **%3.49** (`119.93 -> 115.75 kg`), `S3` senaryosunda **%0.51** (`114.46 -> 113.88 kg`) azaltmıştır. `S2` senaryosunda toplam CO₂ neredeyse sabit kalmakla birlikte daha fazla araç hedefine ulaştığı için **tamamlanan araç başına CO₂ salımı `598.1 g`'dan `584.9 g`'a düşerek %2.21 iyileşme** sağlamıştır.
-- **Akış Hızı ve Uçtan Uca Gecikme:** Tüm 18 koşuda sistem **38.93 – 39.70 kayıt/sn** aralığında kararlı çalışmıştır. 9 adaptif koşuda ölçülen uçtan uca kontrol gecikmesi (`applied_ts - trigger_produced_ts`):
-
-| Senaryo (Adaptif, 3-Seed Ort.) | Ortalama Gecikme (sn) | p95 Gecikme (sn) |
-| :--- | :---: | :---: |
-| `S1` | 9.20 | 9.86 |
-| `S2` | 9.15 | 10.10 |
-| `S3` | 9.38 | 10.21 |
-
----
-
-## 6. Kısıtlar ve Gözlemler
-
-- **Harita Kaynaklı Yan Yol Teleportları:** `S1` normal trafik koşusunda 720 araçtan 34'ünde (**%4.7**) SUMO teleport uyarısı gözlemlenmiştir. Şerit bazlı inceleme, bu uyarıların kontrol edilen sinyalize kavşaklardan (`K1/K2/K3`) değil, OSM haritasındaki sinyalsiz yan yollardaki (`228688741`, `144045138`) yol verme (*yield*) çakışmalarından kaynaklandığını göstermiştir.
-- **Pencere Gecikmesi ve Hız Ölçeği:** Simülasyonun 5× hızda (`SIM_PACE = 0.2`) koşması nedeniyle 10 gerçek saniyelik Spark penceresi yaklaşık 50 simülasyon saniyesine karşılık gelmektedir. Bu durum ani dalgalanmalara tepki süresini uzatsa da hysteresis ve minimum kontrol aralığı ile birlikte kararsız plan salınımlarını tamamen engellemiştir.
-- **Boş Şerit Hız Metriği (`avg_speed`):** `mean_speed: null` kuralı boş şeritlerin kavşak hız ortalamasını şişirmesini önlemek için eklenmiş, özetleme aşamasında `avg_speed` değerleri `0.0` olarak yansıdığından ağ performansı doğrudan SUMO yolculuk çıktıları (`avg_travel_time`, `throughput`, `total_stops`) üzerinden değerlendirilmiştir.
-
----
-
-## Final Harita Temizliği, Kalibrasyon ve 18 Koşu Bulguları
-
-### 1. OSM Ağ Temizliği ve Kavşak Seçimi
-* **Sorun Tespiti:** İlk ağda `K1` (`6520959034`) düşümünün `railway.tram` (yalnızca tramvay) sinyali olduğu, `K3` kümesine de tramvay raylarının karıştığı ve OSM kesim sınırında ana ağdan kopuk yol adalarının bulunduğu tespit edildi.
-* **Çözüm:** `simulation/maps/map.osm` dosyası `netconvert` ile `--keep-edges.by-vclass passenger`, `--keep-edges.components 1`, `--tls.discard-simple` ve `--tls.set` parametreleri kullanılarak yalnızca binek araç yollarından oluşan tek başlı bir ağa dönüştürüldü.
-* **Bağlantılı 3 Kavşak (`K1-K2-K3`):** Birbirine 280-455 m mesafede, çift yönlü tam bağlantılı (`strongly connected`) 3 gerçek çok kollu araç kavşağı seçildi. Çevre yan sokaklar `priority`, `right_before_left` ve `dead_end` tipindedir.
-
-### 2. Plan A / B / C Faz Tablosu (`simulation/maps/tls_plans.add.xml`)
-
-| Kavşak | SUMO TLS ID | Plan A (Normal) | Plan C (Orta) | Plan B (Yoğun) |
+| Kav?ak | SUMO TLS ID | Plan A (Normal) | Plan C (Orta) | Plan B (Yo?un) |
 | :--- | :--- | :--- | :--- | :--- |
 | **K1** | `1576266796` | 20s `GGrr`, 3s `yGrr`, 20s `rGGG`, 3s `rGyy` (46s) | 25s `GGrr`, 3s `yGrr`, 35s `rGGG`, 3s `rGyy` (66s) | 32s `GGrr`, 3s `yGrr`, 48s `rGGG`, 3s `rGyy` (86s) |
 | **K2** | `1295389641` | 20s `GGrr`, 3s `yGrr`, 20s `rGGG`, 3s `rGyy` (46s) | 25s `GGrr`, 3s `yGrr`, 35s `rGGG`, 3s `rGyy` (66s) | 32s `GGrr`, 3s `yGrr`, 48s `rGGG`, 3s `rGyy` (86s) |
 | **K3** | `cluster_1576266654_2363276167` | 20s `GGgGGgrrr`, 3s `y`, 3s `r`, 20s `GrrrrrGGG`, 3s `y` (49s) | 35s `GGgGGgrrr`, 3s `y`, 3s `r`, 25s `GrrrrrGGG`, 3s `y` (69s) | 48s `GGgGGgrrr`, 3s `y`, 3s `r`, 32s `GrrrrrGGG`, 3s `y` (89s) |
 
-### 3. Talep Kalibrasyonu ve Teleport Azaltımı
-* **S1 (Normal):** `randomTrips.py` taban periyodu `-p 5.0` (360 araç) olarak kalibre edildi; tüm `S1` koşularında **0 teleport** elde edildi.
-* **S2 (Yoğun Saat):** Taban talebe ek olarak 0-1800 sn arasında `K1-K2-K3` koridor akışlarına `150 vph` eklendi (toplam ~885 araç).
-* **S3 (Ani Yoğunluk / Darboğaz):** 300-1200 sn arasında koridor akışlarına `170 vph` eklendi (toplam ~661 araç). Adaptif kontrol `S3` toplam teleport sayısını 19'dan **1'e** düşürdü.
+Her kav?a??n izlenen giri? ?eritleri TraCI `getControlledLanes()` ?a?r?s?yla al?n?p `sorted(set(...))` ile tekille?tirilmi?tir. Bo? ?eritlerin serbest ak?? h?zlar?n?n ortalamay? yapay olarak y?kseltmesini ?nlemek i?in ara? say?s?n?n s?f?r oldu?u ad?mlarda `mean_speed` alan? `null` ?retilmi?tir.
 
-### 4. Karar Servisi (`decision_service`) ve Eşik Tablosu
-* Eski Kafka metriklerinin yeniden işlenmesini önlemek için `max_produced_ts` yaşı **60 sn'den eski** veya aktif `run_id` ile eşleşmeyen metrikler filtrelendi.
-* Spark pencere ayarları (`10 sn` pencere / `5 sn` kayma / `5 sn` watermark) korunarak `config/thresholds.yaml` güncellendi (`consecutive_windows: 3`, `min_control_interval_sec: 60` sim sn = `12` gerçek sn):
+Trafik talebi, SUMO `randomTrips.py` ve `duarouter` ara?lar?yla **3 senaryo** ve **3 rastgele tohum (`seed = 11, 22, 33`)** i?in toplam **9 rota dosyas?** (`simulation/scenarios/{senaryo}_seed{seed}.rou.xml`) halinde kalibre edilmi?tir. Sabit (`fixed`) ve adaptif (`adaptive`) kontrolc?ler ayn? seed alt?nda birebir ayn? talep ve ba?lang?? ko?ullar?yla kar??la?t?r?lm??t?r:
 
-| Seviye | Hedef Plan | Kuyruk Eşiği (`avg_queue`) | Bekleme Eşiği (`avg_waiting`) |
-| :--- | :---: | :--- | :--- |
-| **Low** | Plan A | `<= 1.0` araç | `<= 10.0` sn |
-| **Medium** | Plan C | `1.0 < q < 3.0` araç | `10.0 < w < 25.0` sn |
-| **High** | Plan B | `>= 3.0` araç | `>= 25.0` sn |
+| Senaryo | Kod | S?re (sim sn) | Talep Kalibrasyonu | Toplam Ara? (seed 11) | A??klama |
+| :--- | :---: | :---: | :--- | :---: | :--- |
+| Normal Ak?? | `S1` | 1800 | Taban `randomTrips` (`-p 5.0`) | 360 | Dengeli, ola?an ?ehir i?i trafik ak??? (t?m ko?ularda 0 teleport) |
+| Yo?un Saat | `S2` | 1800 | Taban + 0?1800 sn aras? `K1?K3` koridorlar?na `150 vph` | 885 | S?rekli y?ksek talep ve kav?ak doygunlu?u |
+| Ani Yo?unluk / Darbo?az | `S3` | 1800 | Taban + 300?1200 sn aras? `K1?K3` koridorlar?na `170 vph` | 661 | Orta zaman diliminde ani yo?unluk/bozulma dalgas? |
 
-### 5. Final 18 Koşu Sonuçları (3 Seed Ortalaması)
+---
 
-| Senaryo | Kontrol | Ort. Bekleme (sn) | Ort. Kuyruk | Ort. Hız (m/s) | Throughput (araç) | Seyahat Süresi (sn) | Toplam Teleport |
-| :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **S1** | Fixed / Adaptive | 17.03 / 16.93 (+%0.61) | 0.61 / 0.60 (+%1.00) | 3.54 / 3.54 (-%0.16) | 269.0 / 269.0 (%0.00) | 275.57 / 275.51 (+%0.02) | 0 / 0 |
-| **S2** | Fixed / Adaptive | 71.65 / 61.26 (+%14.50) | 1.78 / 1.76 (+%1.19) | 3.89 / 3.79 (-%2.48) | 531.7 / 539.3 (+%1.44) | 187.60 / 193.59 (-%3.19) | 18 / 11 |
-| **S3** | Fixed / Adaptive | 69.19 / 45.54 (+%34.17) | 1.63 / 1.47 (+%9.84) | 3.17 / 3.27 (+%3.01) | 405.3 / 420.3 (+%3.70) | 218.65 / 223.50 (-%2.22) | 19 / 1 |
+## 3. Karar E?ikleri, Hysteresis ve Minimum Kontrol Aral???
 
-* **Değerlendirme:** Normal akışta (`S1`) sabit ve adaptif kontrol denk performans verirken, yoğun saat (`S2`) ve ani darboğaz (`S3`) senaryolarında adaptif kontrol **3 seed'in tamamında** ortalama bekleme süresini (`+%14.50` ve `+%34.17`) ve throughput'u (`+%1.44` ve `+%3.70`) tutarlı biçimde iyileştirdi; uçtan uca gecikme `8.7-10.5 sn` bandında kaldı. `S2/S3`'te `avg_travel_time` ve `co2_mg` değerlerindeki küçük artış (`%2-5`), sabit planda tıkanıp teleport edilen araçların adaptif planda yolculuklarını tamamlayarak `tripinfo` ortalamasına dahil olmasından kaynaklanmaktadır.
+Adaptif karar servisi (`decision_service`), Spark Structured Streaming taraf?ndan 10 saniyelik kayar pencerelerde (5 sn kayma, 5 sn watermark) ?retilen kav?ak ortalamalar?n? (`avg_queue`, `avg_waiting`) `config/thresholds.yaml` e?ikleriyle kar??la?t?rarak hedef sinyal plan?n? (`A`, `C`, `B`) se?er. Eski Kafka metriklerinin yeniden i?lenmesini ?nlemek i?in `max_produced_ts` ya?? 60 sn'den eski veya aktif `run_id` ile e?le?meyen kay?tlar filtrelenmektedir.
+
+### Parametre Tablosu (`config/thresholds.yaml`)
+
+| Parametre / Seviye | De?i?ken | De?er | A??klama / Hedef Plan |
+| :--- | :--- | :---: | :--- |
+| Pencere / Kayma / Watermark | Spark Structured Streaming | `10 sn / 5 sn / 5 sn` | `SIM_PACE = 0.2` ile 10 ger?ek sn ? 50 sim sn |
+| Ard???k pencere (Hysteresis) | `consecutive_windows` | `3` | Plan de?i?imi i?in art arda sa?lanmas? gereken farkl? `window_end` say?s? |
+| Minimum kontrol aral??? | `min_control_interval_sec` | `60 sim sn` | Ayn? kav?akta iki de?i?im aras? bekleme (`12` ger?ek sn) |
+| **D???k Yo?unluk (`low`)** | `avg_queue` / `avg_waiting` | `<= 1.0` ara? / `<= 10.0 sn` | Normal ak?? ? **Plan A** (k?sa ?evrim, baz plan) |
+| **Orta Yo?unluk (`medium`)** | `avg_queue` / `avg_waiting` | `1.0 < q < 3.0` / `10.0 < w < 25.0 sn` | Artan y?k ? **Plan C** (orta ?evrim) |
+| **Y?ksek Yo?unluk (`high`)** | `avg_queue` / `avg_waiting` | `>= 3.0` ara? / `>= 25.0 sn` | Yo?unluk / darbo?az ? **Plan B** (y?ksek kapasiteli ?evrim) |
+
+- **Hysteresis Korumas?:** Anl?k tek pencere s??ramalar?n?n plan titremesine (*oscillation*) yol a?mamas? i?in `consecutive_windows: 3` kural? uygulan?r.
+- **Minimum Kontrol Aral??? (`cooldown`):** Plan de?i?ikli?i uygulanan bir kav?ak, `60` sim?lasyon saniyesi (`12` duvar saati saniyesi) boyunca kilitli tutulur.
+
+---
+
+## 4. Deneysel Sonu?lar (Final 18 Ko?u Kar??la?t?rmas?)
+
+3 senaryo ? 2 kontrolc? ? 3 seed olmak ?zere toplam **18 deney ko?usu** (`experiments/run_experiments.py`) s?ral? olarak y?r?t?lm??, ?zet metrikler ClickHouse `traffic.run_summary` tablosuna kaydedilip `experiments/analyze.py` ile analiz edilmi?tir.
+
+| Senaryo | Metrik | Sabit (`fixed`) | Adaptif (`adaptive`) | ?yile?me (%) | ?yile?en Seed |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| **S1** (Normal) | Kav?ak Ort. Bekleme (sn) | 17.03 | **16.93** | **+%0.61** | 1/3 |
+| **S1** (Normal) | Kav?ak Ort. Kuyruk (ara?) | 0.61 | **0.60** | **+%1.00** | 1/3 |
+| **S1** (Normal) | Ort. H?z (m/s) | 3.54 | 3.54 | -%0.16 | 1/3 |
+| **S1** (Normal) | Tamamlanan Ara? (Throughput) | 269.00 | 269.00 | %0.00 | ? |
+| **S1** (Normal) | Ort. Seyahat S?resi (sn) | 275.57 | **275.51** | **+%0.02** | 2/3 |
+| **S1** (Normal) | Toplam Teleport (3 seed) | 0 | **0** | ? | ? |
+| **S2** (Yo?un) | Kav?ak Ort. Bekleme (sn) | 71.65 | **61.26** | **+%14.50** | **3/3** |
+| **S2** (Yo?un) | Kav?ak Ort. Kuyruk (ara?) | 1.78 | **1.76** | **+%1.19** | 2/3 |
+| **S2** (Yo?un) | Ort. H?z (m/s) | 3.89 | 3.79 | -%2.48 | 0/3 |
+| **S2** (Yo?un) | Tamamlanan Ara? (Throughput) | 531.67 | **539.33** | **+%1.44** | **3/3** |
+| **S2** (Yo?un) | Ort. Seyahat S?resi (sn) | 187.60 | 193.59 | -%3.19 | 1/3 |
+| **S2** (Yo?un) | Toplam Teleport (3 seed) | 18 | **11** | **+%38.89** | ? |
+| **S3** (Darbo?az) | Kav?ak Ort. Bekleme (sn) | 69.19 | **45.54** | **+%34.17** | **3/3** |
+| **S3** (Darbo?az) | Kav?ak Ort. Kuyruk (ara?) | 1.63 | **1.47** | **+%9.84** | **3/3** |
+| **S3** (Darbo?az) | Ort. H?z (m/s) | 3.17 | **3.27** | **+%3.01** | **3/3** |
+| **S3** (Darbo?az) | Tamamlanan Ara? (Throughput) | 405.33 | **420.33** | **+%3.70** | **3/3** |
+| **S3** (Darbo?az) | Ort. Seyahat S?resi (sn) | 218.65 | 223.50 | -%2.22 | 1/3 |
+| **S3** (Darbo?az) | Toplam Teleport (3 seed) | 19 | **1** | **+%94.74** | ? |
+
+### Kar??la?t?rma Grafikleri
+
+![Ortalama Bekleme S?resi](../experiments/results/avg_waiting.png)
+![Ortalama Kuyruk Uzunlu?u](../experiments/results/avg_queue.png)
+![Throughput Kar??la?t?rmas?](../experiments/results/throughput.png)
+![Ortalama H?z Kar??la?t?rmas?](../experiments/results/avg_speed.png)
+
+---
+
+## 5. ?evresel Etki (CO?), Veri Ak??? S?reklili?i ve Sistem Gecikmesi
+
+- **U?tan uca gecikme ve i?leme h?z?:** T?m adaptif ko?ularda Spark penceresi, karar servisi ve TraCI uygulamas? dahil u?tan uca ortalama gecikme **8.7?10.5 sn** (`p95: 8.8?11.4 sn`), veri i?leme h?z? ise **43.8?44.7 kay?t/sn** band?nda kararl? kalm??t?r.
+- **Veri ak??? s?reklili?i:** ClickHouse `traffic.traffic_metrics` tablosu ?zerinde yap?lan bo?luk analizinde 18 ko?unun 17'sinde maksimum pencere aral??? Spark kayma s?resiyle birebir uyumlu ?ekilde **5 sn** olarak do?rulanm??t?r.
+- **CO? emisyonu:** Normal ak??ta (`S1`) toplam CO? emisyonu sabit ve adaptif kontrolde neredeyse ?zde?tir (`110.97 kg` ? `110.93 kg`, +%0.04). `S2` ve `S3` senaryolar?nda toplam CO? ve ortalama seyahat s?resinin `%2?5` y?ksek g?r?nmesi, sabit kontrolde t?kan?p teleport edilen veya ??k??a ula?amayan ara?lar?n adaptif kontrolde yolculuklar?n? tamamlayarak (`+7.7` ve `+15.0` ek ara?) `tripinfo` toplam?na dahil olmas?ndan kaynaklanmaktad?r.
+
+---
+
+## 6. Tart??ma ve K?s?tlar
+
+- **Yo?unluk artt?k?a adaptif kazanc?n b?y?mesi:** Normal trafikte (`S1`) sabit plan zaten yeterli oldu?undan iki y?ntem denk performans vermi?tir. Talep artt???nda (`S2`) ortalama bekleme s?resi **%14.50**, ani darbo?azda (`S3`) ise **%34.17** azalm?? ve bu iyile?me **3 seed'in tamam?nda** tutarl? bi?imde g?zlenmi?tir.
+- **T?kan?kl?k (teleport) ??z?m?:** ?zellikle `S3` darbo?az senaryosunda sabit plan toplam **19 teleport** ?retirken adaptif kontrol bunu **1'e** indirmi?, kav?ak kilitlenmesini b?y?k ?l??de ?nlemi?tir.
+- **K?s?tlar:** Trafik talebi ger?ek sens?r say?m? yerine sentetik olarak ?retilmi?tir. Ayr?ca karar servisi kav?ak bazl? yerel e?iklerle ?al??makta olup kom?u kav?aklar aras? ye?il dalga (*offset*) koordinasyonu kapsam d???ndad?r; gelecek ?al??malarda peki?tirmeli ??renme veya koridor bazl? koordinasyon eklenerek seyahat s?resi ve duru? say?s? daha da azalt?labilir.

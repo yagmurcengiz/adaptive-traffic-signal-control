@@ -117,42 +117,42 @@ Adaptif karar servisi (`decision_service`), Spark Structured Streaming tarafınd
 
 ---
 
-## Final Harita Temizli?i, Kalibrasyon ve 18 Ko?u Bulgular?
+## Final Harita Temizliği, Kalibrasyon ve 18 Koşu Bulguları
 
-### 1. OSM A? Temizli?i ve Kav?ak Se?imi
-* **Sorun Tespiti:** ?lk a?da `K1` (`6520959034`) d???m?n?n `railway.tram` (yaln?zca tramvay) sinyali oldu?u, `K3` k?mesine de tramvay raylar?n?n kar??t??? ve OSM kesim s?n?r?nda ana a?dan kopuk yol adalar?n?n bulundu?u tespit edildi.
-* **??z?m:** `simulation/maps/map.osm` dosyas? `netconvert` ile `--keep-edges.by-vclass passenger`, `--keep-edges.components 1`, `--tls.discard-simple` ve `--tls.set` parametreleri kullan?larak yaln?zca binek ara? yollar?ndan olu?an tek ba?l? bir a?a d?n??t?r?ld?.
-* **Ba?lant?l? 3 Kav?ak (`K1?K2?K3`):** Birbirine 280?455 m mesafede, ?ift y?nl? tam ba?lant?l? (`strongly connected`) 3 ger?ek ?ok kollu ara? kav?a?? se?ildi. ?evre yan sokaklar `priority`, `right_before_left` ve `dead_end` tipindedir.
+### 1. OSM Ağ Temizliği ve Kavşak Seçimi
+* **Sorun Tespiti:** İlk ağda `K1` (`6520959034`) düşümünün `railway.tram` (yalnızca tramvay) sinyali olduğu, `K3` kümesine de tramvay raylarının karıştığı ve OSM kesim sınırında ana ağdan kopuk yol adalarının bulunduğu tespit edildi.
+* **Çözüm:** `simulation/maps/map.osm` dosyası `netconvert` ile `--keep-edges.by-vclass passenger`, `--keep-edges.components 1`, `--tls.discard-simple` ve `--tls.set` parametreleri kullanılarak yalnızca binek araç yollarından oluşan tek başlı bir ağa dönüştürüldü.
+* **Bağlantılı 3 Kavşak (`K1-K2-K3`):** Birbirine 280-455 m mesafede, çift yönlü tam bağlantılı (`strongly connected`) 3 gerçek çok kollu araç kavşağı seçildi. Çevre yan sokaklar `priority`, `right_before_left` ve `dead_end` tipindedir.
 
 ### 2. Plan A / B / C Faz Tablosu (`simulation/maps/tls_plans.add.xml`)
 
-| Kav?ak | SUMO TLS ID | Plan A (Normal) | Plan C (Orta) | Plan B (Yo?un) |
+| Kavşak | SUMO TLS ID | Plan A (Normal) | Plan C (Orta) | Plan B (Yoğun) |
 | :--- | :--- | :--- | :--- | :--- |
 | **K1** | `1576266796` | 20s `GGrr`, 3s `yGrr`, 20s `rGGG`, 3s `rGyy` (46s) | 25s `GGrr`, 3s `yGrr`, 35s `rGGG`, 3s `rGyy` (66s) | 32s `GGrr`, 3s `yGrr`, 48s `rGGG`, 3s `rGyy` (86s) |
 | **K2** | `1295389641` | 20s `GGrr`, 3s `yGrr`, 20s `rGGG`, 3s `rGyy` (46s) | 25s `GGrr`, 3s `yGrr`, 35s `rGGG`, 3s `rGyy` (66s) | 32s `GGrr`, 3s `yGrr`, 48s `rGGG`, 3s `rGyy` (86s) |
 | **K3** | `cluster_1576266654_2363276167` | 20s `GGgGGgrrr`, 3s `y`, 3s `r`, 20s `GrrrrrGGG`, 3s `y` (49s) | 35s `GGgGGgrrr`, 3s `y`, 3s `r`, 25s `GrrrrrGGG`, 3s `y` (69s) | 48s `GGgGGgrrr`, 3s `y`, 3s `r`, 32s `GrrrrrGGG`, 3s `y` (89s) |
 
-### 3. Talep Kalibrasyonu ve Teleport Azalt?m?
-* **S1 (Normal):** `randomTrips.py` taban periyodu `-p 5.0` (360 ara?) olarak kalibre edildi; t?m `S1` ko?ular?nda **0 teleport** elde edildi.
-* **S2 (Yo?un Saat):** Taban talebe ek olarak 0?1800 sn aras?nda `K1?K2?K3` koridor ak??lar?na `150 vph` eklendi (toplam ~885 ara?).
-* **S3 (Ani Yo?unluk / Darbo?az):** 300?1200 sn aras?nda koridor ak??lar?na `170 vph` eklendi (toplam ~661 ara?). Adaptif kontrol `S3` toplam teleport say?s?n? 19'dan **1'e** d???rd?.
+### 3. Talep Kalibrasyonu ve Teleport Azaltımı
+* **S1 (Normal):** `randomTrips.py` taban periyodu `-p 5.0` (360 araç) olarak kalibre edildi; tüm `S1` koşularında **0 teleport** elde edildi.
+* **S2 (Yoğun Saat):** Taban talebe ek olarak 0-1800 sn arasında `K1-K2-K3` koridor akışlarına `150 vph` eklendi (toplam ~885 araç).
+* **S3 (Ani Yoğunluk / Darboğaz):** 300-1200 sn arasında koridor akışlarına `170 vph` eklendi (toplam ~661 araç). Adaptif kontrol `S3` toplam teleport sayısını 19'dan **1'e** düşürdü.
 
-### 4. Karar Servisi (`decision_service`) ve E?ik Tablosu
-* Eski Kafka metriklerinin yeniden i?lenmesini ?nlemek i?in `max_produced_ts` ya?? **60 sn'den eski** veya aktif `run_id` ile e?le?meyen metrikler filtrelendi.
-* Spark pencere ayarlar? (`10 sn` pencere / `5 sn` kayma / `5 sn` watermark) korunarak `config/thresholds.yaml` g?ncellendi (`consecutive_windows: 3`, `min_control_interval_sec: 60` sim sn = `12` ger?ek sn):
+### 4. Karar Servisi (`decision_service`) ve Eşik Tablosu
+* Eski Kafka metriklerinin yeniden işlenmesini önlemek için `max_produced_ts` yaşı **60 sn'den eski** veya aktif `run_id` ile eşleşmeyen metrikler filtrelendi.
+* Spark pencere ayarları (`10 sn` pencere / `5 sn` kayma / `5 sn` watermark) korunarak `config/thresholds.yaml` güncellendi (`consecutive_windows: 3`, `min_control_interval_sec: 60` sim sn = `12` gerçek sn):
 
-| Seviye | Hedef Plan | Kuyruk E?i?i (`avg_queue`) | Bekleme E?i?i (`avg_waiting`) |
+| Seviye | Hedef Plan | Kuyruk Eşiği (`avg_queue`) | Bekleme Eşiği (`avg_waiting`) |
 | :--- | :---: | :--- | :--- |
-| **Low** | Plan A | `<= 1.0` ara? | `<= 10.0` sn |
-| **Medium** | Plan C | `1.0 < q < 3.0` ara? | `10.0 < w < 25.0` sn |
-| **High** | Plan B | `>= 3.0` ara? | `>= 25.0` sn |
+| **Low** | Plan A | `<= 1.0` araç | `<= 10.0` sn |
+| **Medium** | Plan C | `1.0 < q < 3.0` araç | `10.0 < w < 25.0` sn |
+| **High** | Plan B | `>= 3.0` araç | `>= 25.0` sn |
 
-### 5. Final 18 Ko?u Sonu?lar? (3 Seed Ortalamas?)
+### 5. Final 18 Koşu Sonuçları (3 Seed Ortalaması)
 
-| Senaryo | Kontrol | Ort. Bekleme (sn) | Ort. Kuyruk | Ort. H?z (m/s) | Throughput (ara?) | Seyahat S?resi (sn) | Toplam Teleport |
+| Senaryo | Kontrol | Ort. Bekleme (sn) | Ort. Kuyruk | Ort. Hız (m/s) | Throughput (araç) | Seyahat Süresi (sn) | Toplam Teleport |
 | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | **S1** | Fixed / Adaptive | 17.03 / 16.93 (+%0.61) | 0.61 / 0.60 (+%1.00) | 3.54 / 3.54 (-%0.16) | 269.0 / 269.0 (%0.00) | 275.57 / 275.51 (+%0.02) | 0 / 0 |
 | **S2** | Fixed / Adaptive | 71.65 / 61.26 (+%14.50) | 1.78 / 1.76 (+%1.19) | 3.89 / 3.79 (-%2.48) | 531.7 / 539.3 (+%1.44) | 187.60 / 193.59 (-%3.19) | 18 / 11 |
 | **S3** | Fixed / Adaptive | 69.19 / 45.54 (+%34.17) | 1.63 / 1.47 (+%9.84) | 3.17 / 3.27 (+%3.01) | 405.3 / 420.3 (+%3.70) | 218.65 / 223.50 (-%2.22) | 19 / 1 |
 
-* **De?erlendirme:** Normal ak??ta (`S1`) sabit ve adaptif kontrol denk performans verirken, yo?un saat (`S2`) ve ani darbo?az (`S3`) senaryolar?nda adaptif kontrol **3 seed'in tamam?nda** ortalama bekleme s?resini (`+%14.50` ve `+%34.17`) ve throughput'u (`+%1.44` ve `+%3.70`) tutarl? bi?imde iyile?tirdi; u?tan uca gecikme `8.7?10.5 sn` band?nda kald?. `S2/S3`'te `avg_travel_time` ve `co2_mg` de?erlerindeki k???k art?? (`%2?5`), sabit planda t?kan?p teleport edilen ara?lar?n adaptif planda yolculuklar?n? tamamlayarak `tripinfo` ortalamas?na dahil olmas?ndan kaynaklanmaktad?r.
+* **Değerlendirme:** Normal akışta (`S1`) sabit ve adaptif kontrol denk performans verirken, yoğun saat (`S2`) ve ani darboğaz (`S3`) senaryolarında adaptif kontrol **3 seed'in tamamında** ortalama bekleme süresini (`+%14.50` ve `+%34.17`) ve throughput'u (`+%1.44` ve `+%3.70`) tutarlı biçimde iyileştirdi; uçtan uca gecikme `8.7-10.5 sn` bandında kaldı. `S2/S3`'te `avg_travel_time` ve `co2_mg` değerlerindeki küçük artış (`%2-5`), sabit planda tıkanıp teleport edilen araçların adaptif planda yolculuklarını tamamlayarak `tripinfo` ortalamasına dahil olmasından kaynaklanmaktadır.
